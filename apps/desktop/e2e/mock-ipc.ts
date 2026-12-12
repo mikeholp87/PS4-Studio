@@ -60,7 +60,29 @@ export async function mockTauri(page: Page, opts: { chiaki?: boolean; firstRun?:
           conn.capabilities = f.after_companion
           return conn
         },
-        companion_send_theme: (a) => { if (!themes[a.id]) throw 'Save the theme first, then send it.'; return null },
+        companion_send_theme: (a) => {
+          if (!themes[a.id]) throw 'Save the theme first, then send it.'
+          if (a.createRestorePoint === false) return { backup_id: null }
+          const id = `companion-${backups.length}`
+          backups.unshift({
+            version: 1,
+            id,
+            created: 1700000000,
+            label: `Companion snapshot before sending "${a.id}"`,
+            items: [
+              { category: 'companion_theme', original: 'minimal', stored: 'files/000-minimal.json', size: 40, sha256: 'ef'.repeat(32) },
+              { category: 'companion_theme', original: 'config:active_theme', stored: 'files/001-active', size: 7, sha256: 'ab'.repeat(32) },
+            ],
+          })
+          return { backup_id: id }
+        },
+        companion_restore_backup: (a) => {
+          const m = backups.find((b) => b.id === a.backupId)
+          if (!m?.items.some((i: { category: string }) => i.category === 'companion_theme')) {
+            throw 'That backup is not a companion theme snapshot.'
+          }
+          return 'Restored 1 companion theme(s), removed 0 extra(s). Companion themes only — not the official PS4 home screen.'
+        },
         companion_disconnect: () => conn,
         files_cancel: () => null,
         files_download: (a) => `/home/u/${a.remote.split('/').pop()}`,

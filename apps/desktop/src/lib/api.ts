@@ -58,7 +58,8 @@ export interface Plan { op: RemoteOp; changes: string[]; warnings: string[]; rec
 export interface PlanView { plan_id: string; plan: Plan }
 export interface Outcome { lines: string[]; backup: string | null; verified: boolean; recovery: string }
 export interface ApplyResult { outcome: Outcome; backup_id: string | null }
-export interface BackupItem { category: 'settings' | 'profiles' | 'themes' | 'remote_file' | 'user_file'; original: string; stored: string; size: number; sha256: string }
+export interface BackupItem { category: 'settings' | 'profiles' | 'themes' | 'companion_theme' | 'remote_file' | 'user_file'; original: string; stored: string; size: number; sha256: string }
+export interface SendThemeResult { backup_id: string | null }
 export interface Manifest { version: number; id: string; created: number; label: string; items: BackupItem[] }
 export interface VerifyReport { ok: boolean; problems: string[] }
 export interface PackageInfo { file: string; size: number; manifest: { name: string; version: string; publisher: string; sha256: string } | null; trusted: boolean; warnings: string[] }
@@ -107,7 +108,10 @@ export const api = {
   hbUploadOp: (name: string, acknowledgeUnverified = false) =>
     invoke<RemoteOp>('hb_upload_op', { name, acknowledgeUnverified }),
   companionConnect: (code: string) => invoke<ConnectionView>('companion_connect', { code }),
-  companionSendTheme: (id: string) => invoke<void>('companion_send_theme', { id }),
+  companionSendTheme: (id: string, createRestorePoint = true) =>
+    invoke<SendThemeResult>('companion_send_theme', { id, createRestorePoint }),
+  companionRestoreBackup: (backupId: string) =>
+    invoke<string>('companion_restore_backup', { backupId }),
   companionDisconnect: () => invoke<ConnectionView>('companion_disconnect'),
   exportDiagnostics: () => invoke<string>('export_diagnostics'),
 }

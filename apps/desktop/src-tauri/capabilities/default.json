@@ -52,6 +52,7 @@
     "core:event:allow-unlisten",
     "allow-companion-connect",
     "allow-companion-send-theme",
+    "allow-companion-restore-backup",
     "allow-companion-disconnect"
   ]
 }

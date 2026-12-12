@@ -142,6 +142,17 @@ fn handle(st: &SimCompanion, cmd: &str, args: &Value) -> Result<Value, String> {
     match cmd {
         "status" => Ok(json!({"version":"0.1.0-sim","protocol":st.protocol,"theme_count":st.themes.lock().unwrap().len(),"simulated":true})),
         "list_themes" => Ok(json!(st.themes.lock().unwrap().iter().map(|(id, j)| json!({"id":id,"name":serde_json::from_str::<Value>(j).ok().and_then(|v| v["name"].as_str().map(str::to_owned))})).collect::<Vec<_>>())),
+        "get_theme" => {
+            let id = args["id"].as_str().ok_or("missing id")?;
+            if !themes::is_valid_id(id) {
+                return Err("invalid theme id".into());
+            }
+            let t = st.themes.lock().unwrap();
+            let json = t.get(id).ok_or("not found")?.clone();
+            // Re-validate stored payload so a corrupted entry is never returned as data.
+            themes::validate(&json).map_err(|e| format!("invalid theme: {}", e.join("; ")))?;
+            Ok(json!({"id": id, "json": json}))
+        }
         "put_theme" => {
             let id = args["id"].as_str().ok_or("missing id")?;
             let text = args["json"].as_str().ok_or("missing json")?;

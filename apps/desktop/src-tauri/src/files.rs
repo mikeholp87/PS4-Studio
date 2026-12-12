@@ -666,20 +666,33 @@ pub async fn companion_connect(
     reply.map(|()| v)
 }
 
-#[tauri::command]
-pub async fn companion_send_theme(state: State<'_, AppState>, id: String) -> Result<(), String> {
-    {
-        let g = lock(&state.session)?;
-        let s = g.as_ref().ok_or("Select a console first.")?;
-        let ok = evaluate(&s.facts).iter().any(|c| {
-            c.capability == Capability::CompanionThemeManagement && c.status == Status::Available
-        });
-        if !ok {
-            return Err(
-                "Theme transfer needs a paired companion that advertises theme support.".into(),
-            );
-        }
+#[derive(Serialize)]
+pub struct SendThemeResult {
+    pub backup_id: Option<String>,
+}
+
+fn companion_theme_ok(state: &AppState) -> Result<(), String> {
+    let g = lock(&state.session)?;
+    let s = g.as_ref().ok_or("Select a console first.")?;
+    let ok = evaluate(&s.facts).iter().any(|c| {
+        c.capability == Capability::CompanionThemeManagement && c.status == Status::Available
+    });
+    if !ok {
+        return Err(
+            "Theme transfer needs a paired companion that advertises theme support.".into(),
+        );
     }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn companion_send_theme(
+    state: State<'_, AppState>,
+    id: String,
+    create_restore_point: Option<bool>,
+) -> Result<SendThemeResult, String> {
+    companion_theme_ok(&state)?;
+    let create_rp = create_restore_point.unwrap_or(true);
     let theme = ps4studio_core::themes::ThemeStore::new(
         paths::data_dir().ok_or("no data directory")?.join("themes"),
     )
@@ -688,6 +701,31 @@ pub async fn companion_send_theme(state: State<'_, AppState>, id: String) -> Res
     .ok_or("Save the theme first, then send it.")?;
     let mut g = state.files.companion.lock().await;
     let c = g.as_mut().ok_or("Connect to the companion first.")?;
+    let mut backup_id = None;
+    if create_rp {
+        match crate::companion_backup::snapshot(
+            c,
+            &format!("Companion snapshot before sending \"{}\"", theme.id),
+        )
+        .await
+        {
+            Ok(m) => {
+                backup_id = Some(m.id.clone());
+                let _ = lock(&state.db)?.audit(
+                    "companion_snapshot",
+                    &theme.id,
+                    &format!("{} items → {}", m.items.len(), m.id),
+                    "ok",
+                );
+            }
+            Err(e) => {
+                let _ = lock(&state.db)?.audit("companion_snapshot", &theme.id, &e, "failed");
+                return Err(format!(
+                    "Could not create a restore point ({e}). Theme was not sent."
+                ));
+            }
+        }
+    }
     let r = c.put_theme(&theme.id, &theme.json).await;
     if r.is_err() {
         *g = None; // session state is unknown after an error
@@ -695,20 +733,48 @@ pub async fn companion_send_theme(state: State<'_, AppState>, id: String) -> Res
     drop(g);
     let db = lock(&state.db)?;
     match r {
-        Ok(()) => db
-            .audit(
-                "companion_send_theme",
-                &theme.id,
-                "theme stored by the companion",
-                "ok",
-            )
-            .map_err(err),
+        Ok(()) => {
+            let detail = match &backup_id {
+                Some(b) => format!("theme stored by the companion; restore point {b}"),
+                None => "theme stored by the companion (no restore point)".into(),
+            };
+            db.audit("companion_send_theme", &theme.id, &detail, "ok")
+                .map_err(err)?;
+            Ok(SendThemeResult { backup_id })
+        }
         Err(e) => {
             db.audit("companion_send_theme", &theme.id, &e.to_string(), "failed")
                 .map_err(err)?;
             Err(e.to_string())
         }
     }
+}
+
+#[tauri::command]
+pub async fn companion_restore_backup(
+    state: State<'_, AppState>,
+    backup_id: String,
+) -> Result<String, String> {
+    companion_theme_ok(&state)?;
+    let mut g = state.files.companion.lock().await;
+    let c = g.as_mut().ok_or("Connect to the companion first.")?;
+    let msg = crate::companion_backup::restore(c, &backup_id).await;
+    if msg.is_err() {
+        // Leave client; restore may have partially applied — do not claim clean disconnect.
+    }
+    drop(g);
+    let db = lock(&state.db)?;
+    match &msg {
+        Ok(detail) => {
+            db.audit("companion_restore", &backup_id, detail, "ok")
+                .map_err(err)?;
+        }
+        Err(e) => {
+            db.audit("companion_restore", &backup_id, e, "failed")
+                .map_err(err)?;
+        }
+    }
+    msg
 }
 
 #[tauri::command]

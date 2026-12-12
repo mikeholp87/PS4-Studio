@@ -23,7 +23,7 @@ An open-source Debian desktop app for managing a PlayStation 4 over your local n
 | **Discovery & status** (UDP 987) | yes, if the console answers | implemented per chiaki-ng wire format; simulator-verified |
 | **Remote Play** – launches your installed [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng) as a separate process | yes (needs chiaki-ng + Remote Play enabled) | implemented; tested with a fake binary only |
 | **File Manager / Homebrew / Backups** | **No** – only for consoles that *already* run a homebrew environment with its FTP service enabled | read-only by default; every change is planned, confirmed, backed up and audited; simulator-verified |
-| **Companion** (theme transfer to a PS4 app) | No – homebrew only | protocol verified (Rust + C); console app untested |
+| **Companion** (theme transfer to a PS4 app) | No – homebrew only | protocol verified (Rust + C); optional restore point before send; console app untested |
 | **Diagnostics** – checks, sanitised report export | yes | working |
 | **Console UI simulation** (experimental) | n/a | demo only |
 

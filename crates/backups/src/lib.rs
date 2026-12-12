@@ -14,6 +14,8 @@ pub enum Category {
     Settings,
     Profiles,
     Themes,
+    /// Theme JSON (or `config:active_theme`) snapshotted from the PS4 Studio companion.
+    CompanionTheme,
     RemoteFile,
     UserFile,
 }

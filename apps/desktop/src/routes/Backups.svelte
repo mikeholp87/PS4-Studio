@@ -9,15 +9,25 @@
   let label = $state('')
   let open = $state<string | null>(null)
   let note = $state('')
-  let confirm = $state<null | { kind: 'delete' | 'restore'; id: string; index?: number; text: string }>(null)
+  let confirm = $state<null | { kind: 'delete' | 'restore' | 'restore_companion'; id: string; index?: number; text: string }>(null)
   let ops = $state<AuditEntry[]>([])
   const when = (ts: number) => new Date(ts * 1000).toLocaleString()
-  const catName = { settings: 'Settings', profiles: 'Saved consoles', themes: 'Theme', remote_file: 'Console file', user_file: 'File' }
+  const catName: Record<string, string> = {
+    settings: 'Settings',
+    profiles: 'Saved consoles',
+    themes: 'Theme',
+    companion_theme: 'Companion theme',
+    remote_file: 'Console file',
+    user_file: 'File',
+  }
   const restorable = (c: string) => c === 'settings' || c === 'profiles' || c === 'themes'
+  const isCompanion = (m: Manifest) => m.items.some((i) => i.category === 'companion_theme')
+  const companionHonesty =
+    'Restores PS4 Studio companion themes only. It does not change the official PS4 home screen or system software.'
 
   async function load() {
     list = (await app.run(api.backupList)) ?? []
-    ops = ((await app.run(api.listAudit)) ?? []).filter((a) => /^(backup_|files_apply|unlock_writes|lock_writes)/.test(a.action)).slice(0, 30)
+    ops = ((await app.run(api.listAudit)) ?? []).filter((a) => /^(backup_|files_apply|unlock_writes|lock_writes|companion_)/.test(a.action)).slice(0, 30)
   }
   onMount(load)
   async function create() {
@@ -37,15 +47,22 @@
     const c = confirm
     confirm = null
     if (!c) return
-    if (c.kind === 'delete') { if ((await app.run(() => api.backupDelete(c.id))) !== undefined) { note = 'Backup deleted.'; open = null } }
-    else { const m = await app.run(() => api.backupRestoreItem(c.id, c.index ?? 0)); if (m) note = m }
+    if (c.kind === 'delete') {
+      if ((await app.run(() => api.backupDelete(c.id))) !== undefined) { note = 'Backup deleted.'; open = null }
+    } else if (c.kind === 'restore_companion') {
+      const m = await app.run(() => api.companionRestoreBackup(c.id))
+      if (m) note = m
+    } else {
+      const m = await app.run(() => api.backupRestoreItem(c.id, c.index ?? 0))
+      if (m) note = m
+    }
     await load()
   }
 </script>
 
 <div class="cols">
   <Card title="Create a backup">
-    <p class="hint">Saves PS4 Studio settings, saved console profiles (no passwords: none are stored) and your themes, with a checksum for each item. Files from a console are added automatically, as a copy, before the app replaces or deletes them.</p>
+    <p class="hint">Saves PS4 Studio settings, saved console profiles (no passwords: none are stored) and your themes, with a checksum for each item. Files from a console are added automatically, as a copy, before the app replaces or deletes them. Sending a theme to the companion can also create a companion restore point.</p>
     <label>Label (optional)<input bind:value={label} maxlength="60" placeholder="Before trying a new theme" /></label>
     <button class="primary" onclick={create}>Create backup</button>
     {#if note}<p class="note" role="status">{note}</p>{/if}
@@ -71,6 +88,9 @@
               <td class="end">
                 <button onclick={() => verify(m.id)}>Verify</button>
                 <button onclick={() => (open = open === m.id ? null : m.id)}>{open === m.id ? 'Hide' : 'Details'}</button>
+                {#if isCompanion(m)}
+                  <button onclick={() => (confirm = { kind: 'restore_companion', id: m.id, text: `Restore companion snapshot “${m.label}”? ${companionHonesty}` })}>Restore to companion…</button>
+                {/if}
                 <button class="danger" onclick={() => (confirm = { kind: 'delete', id: m.id, text: `Delete the backup “${m.label}”? This cannot be undone.` })}>Delete</button>
               </td>
             </tr>
@@ -106,7 +126,7 @@
 </div>
 
 {#if confirm}
-  <Modal title={confirm.kind === 'delete' ? 'Delete backup?' : 'Restore item?'} onclose={() => (confirm = null)}>
+  <Modal title={confirm.kind === 'delete' ? 'Delete backup?' : confirm.kind === 'restore_companion' ? 'Restore companion snapshot?' : 'Restore item?'} onclose={() => (confirm = null)}>
     <p>{confirm.text}</p>
     {#snippet footer()}<button onclick={() => (confirm = null)}>Cancel</button><button class="primary" onclick={doConfirm}>{confirm?.kind === 'delete' ? 'Delete' : 'Restore'}</button>{/snippet}
   </Modal>

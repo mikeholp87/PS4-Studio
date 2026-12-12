@@ -39,7 +39,7 @@ int main(void) {
 
   CHECK(ps4s_valid_code("00000000") && !ps4s_valid_code("1234567") && !ps4s_valid_code("1234567a") && !ps4s_valid_code("123456789"));
   CHECK(ps4s_valid_theme_id("my-theme-2") && !ps4s_valid_theme_id("../x") && !ps4s_valid_theme_id("-a") && !ps4s_valid_theme_id("A") && !ps4s_valid_theme_id(""));
-  CHECK(ps4s_command_allowed("status") && ps4s_command_allowed("put_theme"));
+  CHECK(ps4s_command_allowed("status") && ps4s_command_allowed("put_theme") && ps4s_command_allowed("get_theme"));
   CHECK(!ps4s_command_allowed("exec") && !ps4s_command_allowed("shell") && !ps4s_command_allowed("read_file") && !ps4s_command_allowed("status "));
   CHECK(ps4s_config_key_allowed("show_clock") && !ps4s_config_key_allowed("/etc/passwd"));
   CHECK(ps4s_ct_equal("abc", "abc") && !ps4s_ct_equal("abc", "abd") && !ps4s_ct_equal("abc", "ab"));

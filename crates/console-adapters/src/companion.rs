@@ -171,4 +171,46 @@ impl Client {
             .await
             .map(drop)
     }
+
+    pub async fn list_themes(&mut self) -> Result<Vec<(String, Option<String>)>, CompanionError> {
+        let data = self.call("list_themes", json!({})).await?;
+        let arr = data
+            .as_array()
+            .ok_or_else(|| CompanionError::Protocol("list_themes not an array".into()))?;
+        let mut out = Vec::with_capacity(arr.len());
+        for v in arr {
+            let id = v["id"]
+                .as_str()
+                .ok_or_else(|| CompanionError::Protocol("theme missing id".into()))?
+                .to_owned();
+            let name = v["name"].as_str().map(str::to_owned);
+            out.push((id, name));
+        }
+        Ok(out)
+    }
+
+    /// Returns the theme JSON text stored on the companion.
+    pub async fn get_theme(&mut self, id: &str) -> Result<String, CompanionError> {
+        let data = self.call("get_theme", json!({"id": id})).await?;
+        data["json"]
+            .as_str()
+            .map(str::to_owned)
+            .ok_or_else(|| CompanionError::Protocol("get_theme missing json".into()))
+    }
+
+    pub async fn delete_theme(&mut self, id: &str) -> Result<bool, CompanionError> {
+        let data = self.call("delete_theme", json!({"id": id})).await?;
+        Ok(data["deleted"].as_bool().unwrap_or(false))
+    }
+
+    pub async fn get_config(&mut self, key: &str) -> Result<Option<String>, CompanionError> {
+        let data = self.call("get_config", json!({"key": key})).await?;
+        Ok(data["value"].as_str().map(str::to_owned))
+    }
+
+    pub async fn set_config(&mut self, key: &str, value: &str) -> Result<(), CompanionError> {
+        self.call("set_config", json!({"key": key, "value": value}))
+            .await
+            .map(drop)
+    }
 }

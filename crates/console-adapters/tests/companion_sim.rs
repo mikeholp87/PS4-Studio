@@ -30,6 +30,11 @@ async fn pair_status_theme_lifecycle() {
         c.call("list_themes", serde_json::json!({})).await.unwrap()[0]["name"],
         "Minimal"
     );
+    assert_eq!(c.get_theme("minimal").await.unwrap(), THEME);
+    assert!(matches!(
+        c.get_theme("missing").await,
+        Err(CompanionError::Remote(_))
+    ));
     // id/body mismatch and invalid themes are refused by the companion
     assert!(c.put_theme("other", THEME).await.is_err());
     assert!(c.put_theme("minimal", "{}").await.is_err());
@@ -211,6 +216,67 @@ async fn rogue_servers_are_detected() {
         Client::connect(a, SIM_CODE, Duration::from_millis(200)).await,
         Err(CompanionError::Timeout)
     ));
+}
+
+#[tokio::test]
+async fn snapshot_restore_round_trip_via_get_theme() {
+    let a = start("companion").await;
+    let mut c = Client::connect(a, SIM_CODE, T).await.unwrap();
+    let aurora = include_str!("../../../packages/theme-engine/fixtures/valid/aurora.json");
+    c.put_theme("minimal", THEME).await.unwrap();
+    c.put_theme("aurora", aurora).await.unwrap();
+    c.set_config("active_theme", "minimal").await.unwrap();
+
+    let listed = c.list_themes().await.unwrap();
+    assert_eq!(listed.len(), 2);
+    let mut items = Vec::new();
+    for (id, _) in &listed {
+        items.push((id.clone(), c.get_theme(id).await.unwrap()));
+    }
+    let active = c.get_config("active_theme").await.unwrap();
+    assert_eq!(active.as_deref(), Some("minimal"));
+
+    // Overwrite companion state.
+    let grid = include_str!("../../../packages/theme-engine/fixtures/valid/no-tiles.json");
+    c.put_theme("grid", grid).await.unwrap();
+    c.delete_theme("aurora").await.unwrap();
+    c.set_config("active_theme", "grid").await.unwrap();
+
+    // Restore from captured snapshot.
+    for (id, json) in &items {
+        c.put_theme(id, json).await.unwrap();
+    }
+    c.set_config("active_theme", active.as_deref().unwrap_or(""))
+        .await
+        .unwrap();
+    let now: Vec<_> = c
+        .list_themes()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
+    for id in &now {
+        if !items.iter().any(|(i, _)| i == id) {
+            c.delete_theme(id).await.unwrap();
+        }
+    }
+    let mut restored: Vec<_> = c
+        .list_themes()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
+    restored.sort();
+    let mut expect: Vec<_> = items.iter().map(|(id, _)| id.clone()).collect();
+    expect.sort();
+    assert_eq!(restored, expect);
+    assert_eq!(
+        c.get_config("active_theme").await.unwrap().as_deref(),
+        Some("minimal")
+    );
+    assert_eq!(c.get_theme("aurora").await.unwrap(), aurora);
 }
 
 /// The companion must refuse replayed or out-of-order requests and bad MACs.

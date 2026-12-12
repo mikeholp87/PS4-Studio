@@ -12,6 +12,14 @@
 - [x] P8 Release engineering (release prep complete; publishing/hardware validation pending)
 
 ## Done log
+### 2026-11-26 — Companion restore points before theme deploy
+
+- Implemented Approach A: protocol `get_theme` (Rust allowlist + C + mock); `Category::CompanionTheme`; `companion_backup` snapshot/restore; `companion_send_theme(create_restore_point?)` → `{ backup_id }`; `companion_restore_backup`; UI checkbox (default on) + honesty copy; Backups “Restore to companion…”.
+- Files: `crates/{core,backups,console-adapters}`, `simulator/mock-console`, `apps/ps4-companion`, `apps/desktop/src-tauri/{companion_backup,files,backups_cmd,lib,build,permissions,capabilities}`, `apps/desktop/src/{lib/api,components/CompanionDialog,routes/Backups}`, e2e mock, `docs/{security,decisions,current-status}`, README, companion README, spec/plan under `docs/superpowers/`.
+- Tests: `cargo test --workspace` 88 pass; clippy -D warnings clean; `make host-test` pass; `pnpm -r check/lint` clean; vitest 31+3.
+- Limits: does not backup official PS4 home screen / system software; console companion app still untested on hardware; Playwright not re-run this pass.
+- Next: commit/push when requested; optional Playwright smoke of send→restore.
+
 ### 2026-11-23 — Remove debug build artifacts
 
 - Removed `target/debug` at user request; updated `docs/current-status.md`.

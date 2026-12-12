@@ -21,6 +21,7 @@ pub const MAX_FRAME: usize = 400 * 1024;
 pub const COMMANDS: &[&str] = &[
     "status",
     "list_themes",
+    "get_theme",
     "put_theme",
     "delete_theme",
     "get_config",

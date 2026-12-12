@@ -192,6 +192,12 @@ pub fn backup_restore_item(
                 t.name
             )
         }
+        bk::Category::CompanionTheme => {
+            return Err(
+                "Companion theme snapshots are restored as a set. Use “Restore to companion…” on the backup (requires a paired companion)."
+                    .into(),
+            );
+        }
         bk::Category::RemoteFile | bk::Category::UserFile => {
             return Err("Files from a console are not restored automatically. Use “Save a copy…”, then upload it again from the File Manager (you will see exactly what changes before confirming).".into());
         }

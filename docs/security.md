@@ -17,10 +17,11 @@ PS4 Studio runs as an ordinary user, needs no root, has no background daemon, an
 | Logs / reports | Diagnostic export masks IPv4 host octets, MAC/hex ids, credential-like lines, `$HOME` | `diagnostics::sanitize` | unit tests |
 | Audit | Every connect, unlock/lock, remote change, download, backup/restore/delete, theme change is recorded locally (SQLite) | `core::db::audit` | `ipc_tests` |
 
-| Companion link | Mutual HMAC pairing proofs, per-frame MAC + direction label + sequence, 3-attempt lockout, 7-command allowlist, theme validation on both ends | `core::companion_proto`, `adapters::companion`, simulator | `companion_sim`, C `make host-test`, cross-language vectors |
+| Companion link | Mutual HMAC pairing proofs, per-frame MAC + direction label + sequence, 3-attempt lockout, command allowlist (incl. `get_theme`), theme validation on both ends | `core::companion_proto`, `adapters::companion`, simulator | `companion_sim`, C `make host-test`, cross-language vectors |
+| Companion deploy | Optional restore point (default on) snapshots all companion themes + `active_theme` into a local checksummed backup before `put_theme`; restore puts themes back and deletes extras | `companion_backup`, `companion_send_theme` / `companion_restore_backup` | `companion_sim`, `ipc_tests` |
 
 ## Deliberately not implemented
-Remote shell, BinLoader/payload sending, exploit installation, firmware/boot changes, PSN credential handling, DRM/ban evasion, package auto-install or auto-execution, automatic rollback promises on the console.
+Remote shell, BinLoader/payload sending, exploit installation, firmware/boot changes, PSN credential handling, DRM/ban evasion, package auto-install or auto-execution, automatic rollback of the official PS4 home screen or system software. Companion restore points revert **companion themes only**.
 
 ## Known limitations (be honest)
 - FTP is plaintext. Login (if any) is session-only memory, never persisted; Secret Service storage (`keyring`) is **not** wired yet because no feature needs a persisted secret.

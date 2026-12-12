@@ -90,7 +90,7 @@ int ps4s_valid_theme_id(const char *id) {
 }
 static int in_list(const char *s, const char *const *l, size_t n) { for (size_t i = 0; i < n; i++) if (strcmp(s, l[i]) == 0) return 1; return 0; }
 int ps4s_command_allowed(const char *cmd) {
-  static const char *const L[] = {"status","list_themes","put_theme","delete_theme","get_config","set_config","diagnostics"};
+  static const char *const L[] = {"status","list_themes","get_theme","put_theme","delete_theme","get_config","set_config","diagnostics"};
   return in_list(cmd, L, 7);
 }
 int ps4s_config_key_allowed(const char *key) { static const char *const L[] = {"active_theme","show_clock"}; return in_list(key, L, 2); }

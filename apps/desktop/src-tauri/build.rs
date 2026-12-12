@@ -43,6 +43,7 @@ const COMMANDS: &[&str] = &[
     "hb_upload_op",
     "companion_connect",
     "companion_send_theme",
+    "companion_restore_backup",
     "companion_disconnect",
 ];
 

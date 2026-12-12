@@ -1,5 +1,6 @@
 mod backups_cmd;
 mod commands;
+mod companion_backup;
 mod files;
 mod homebrew;
 
@@ -52,6 +53,7 @@ pub fn run() {
             homebrew::hb_upload_op,
             files::companion_connect,
             files::companion_send_theme,
+            files::companion_restore_backup,
             files::companion_disconnect,
         ])
         .run(tauri::generate_context!())
@@ -116,6 +118,7 @@ mod ipc_tests {
                 super::commands::save_theme,
                 super::files::companion_connect,
                 super::files::companion_send_theme,
+                super::files::companion_restore_backup,
                 super::files::companion_disconnect,
             ])
             .build(tauri::generate_context!())
@@ -257,7 +260,29 @@ mod ipc_tests {
             "must be saved first"
         );
         call(&w, "save_theme", json!({"json": theme})).unwrap();
-        call(&w, "companion_send_theme", json!({"id": "minimal"})).unwrap();
+        let sent = call(
+            &w,
+            "companion_send_theme",
+            json!({"id": "minimal", "createRestorePoint": true}),
+        )
+        .unwrap();
+        assert!(
+            sent["backup_id"].as_str().is_some(),
+            "restore point required by default: {sent}"
+        );
+        let bid = sent["backup_id"].as_str().unwrap().to_owned();
+        // Sending again still snapshots; restore brings companion back to empty+minimal.
+        call(
+            &w,
+            "companion_send_theme",
+            json!({"id": "minimal", "createRestorePoint": false}),
+        )
+        .unwrap();
+        let restored = call(&w, "companion_restore_backup", json!({"backupId": bid})).unwrap();
+        assert!(
+            restored.as_str().unwrap().contains("companion theme"),
+            "{restored}"
+        );
         call(
             &w,
             "connect_simulator",

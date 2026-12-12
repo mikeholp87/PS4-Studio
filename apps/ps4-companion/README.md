@@ -25,7 +25,7 @@ Packaging into a `.pkg` follows the toolchain's own documentation (create-fself,
 ## Security properties (and limits)
 - Pairing: a one-time 8-digit code shown on the TV; mutual HMAC-SHA256 proofs over fresh nonces; 3 wrong attempts lock pairing.
 - Every later frame is MAC'd with a per-connection key, direction-labelled, with a strictly increasing sequence number (replay/reflection resistant).
-- Only seven commands exist: `status, list_themes, put_theme, delete_theme, get_config, set_config, diagnostics`. No shell, no file read/write, no launch. `diagnostics` reports only values the app really has (the simulator reports none).
+- Only these commands exist: `status, list_themes, get_theme, put_theme, delete_theme, get_config, set_config, diagnostics`. No shell, no file read/write, no launch. `diagnostics` reports only values the app really has (the simulator reports none).
 - **Authenticated but NOT encrypted**, and the code is short: a passive observer on your LAN who records a pairing could brute-force the code offline. Pair only on a network you trust. A PAKE (e.g. SPAKE2) would remove this weakness; it is not implemented.
 
 ## License
